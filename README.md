@@ -36,10 +36,14 @@ and nestmate access (`NestHost`/`NestMembers`).
 
 Round-trip (parse → write → re-parse → JVM load & execute) has been verified on:
 
+- **every class-file version** major 45–71 (JDK 1.0 → JDK 27): a real class was
+  patched to each of the 27 major versions, round-tripped, and loaded & executed
+  on the JVM — all 27/27 pass, version preserved exactly;
+- **real classes from 7 JDKs**: JDK 8 (major 52), 11 (55), 17 (61), 21 (65),
+  25 (69), 26 (70), 27 (71) — each round-trips and produces identical output;
 - JDK 1.0 (major 45.0, with `jsr`/`ret`, no `StackMapTable`) compiled samples;
 - Java 8 (lambdas/method refs, annotations, generics, `StackMapTable`);
 - Java 21 (`record`/`sealed`/switch pattern matching, `PermittedSubclasses`);
-- Java 27 (major 71, nestmate access `NestHost`/`NestMembers`);
 - **all 1619 classes of a Minecraft mod obfuscated with the strongest
   Zelix KlassMaster settings** (string encryption, control-flow obfuscation,
   reflection obfuscation, exception obfuscation, JNI native declarations)

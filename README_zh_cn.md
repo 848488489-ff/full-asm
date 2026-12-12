@@ -27,10 +27,14 @@ class 文件，因此不携带任何第三方许可证，可用于任何许可�
 
 round-trip（解析 → 写出 → 重解析 → JVM 加载执行）已通过：
 
+- **每一个 class 文件版本** major 45–71（JDK 1.0 → JDK 27）：把真实类补丁成
+  27 个 major 版本逐一 round-trip，并在 JVM 上加载执行 —— 27/27 全部通过，
+  版本号精确保留；
+- **7 个真实 JDK 编译的类**：JDK 8（major 52）、11（55）、17（61）、21（65）、
+  25（69）、26（70）、27（71）—— 逐一 round-trip 且运行输出一致；
 - JDK 1.0（major 45.0，含 `jsr`/`ret`、无 `StackMapTable`）编译样本；
 - Java 8（lambda/方法引用、注解、泛型、`StackMapTable`）；
 - Java 21（`record`/`sealed`/switch 模式匹配、`PermittedSubclasses`）；
-- Java 27（major 71，嵌套访问 `NestHost`/`NestMembers`）；
 - **Zelix KlassMaster 最强混淆的 Minecraft 模组（1619 个类）全部 round-trip 成功**，
   含字符串加密、控制流混淆、反射混淆、异常混淆、JNI native 声明。
 
