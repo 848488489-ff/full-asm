@@ -140,6 +140,8 @@ public final class ClassNode {
         public List<Attr> codeAttrs = new ArrayList<Attr>();
         /** Local variable table entries (name, desc, signature, startLabel, endLabel, index). */
         public List<Object[]> localVars = new ArrayList<Object[]>();
+        /** Local variable type table entries (startLabel, endLabel, name, signature, index). */
+        public List<Object[]> localVarTypes = new ArrayList<Object[]>();
         /** Line number table (label, line). */
         public List<Object[]> lineTable = new ArrayList<Object[]>();
         /** Stack map table raw bytes, preserved if present and unmodified. */

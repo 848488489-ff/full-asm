@@ -356,12 +356,19 @@ public final class ClassParser {
             String desc = utf8(u2());
             int aCount = u2();
             List<ClassNode.Attr> attrs = new ArrayList<ClassNode.Attr>();
+            String sig = null;
             for (int j = 0; j < aCount; j++) {
                 String an = utf8(u2());
                 int alen = u4();
-                attrs.add(new ClassNode.Attr(an, readBytes(alen)));
+                if ("Signature".equals(an)) {
+                    byte[] data = readBytes(alen);
+                    int idx = ((data[0] & 0xFF) << 8) | (data[1] & 0xFF);
+                    sig = pool.utf8(idx);
+                } else {
+                    attrs.add(new ClassNode.Attr(an, readBytes(alen)));
+                }
             }
-            out.add(new Object[]{name, desc, attrs});
+            out.add(new Object[]{name, desc, attrs, sig});
         }
         p = end;
         return out;
@@ -503,6 +510,9 @@ public final class ClassParser {
         for (int i = 0; i < aCount; i++) {
             String name = utf8(u2());
             int len = u4();
+            if (System.getProperty("fjd.dbg") != null) {
+                System.err.println("DBG method " + m.name + " attr=" + name + " len=" + len);
+            }
             if ("Code".equals(name)) {
                 parseCode(cn, m, len);
             } else if ("Exceptions".equals(name)) {
@@ -570,6 +580,8 @@ public final class ClassParser {
                 parseLineNumbers(m, alen);
             } else if ("LocalVariableTable".equals(name)) {
                 parseLocalVars(m, alen);
+            } else if ("LocalVariableTypeTable".equals(name)) {
+                parseLocalVarTypes(m, alen);
             } else if ("StackMapTable".equals(name)) {
                 parseStackMap(m, alen);
             } else {
@@ -602,6 +614,21 @@ public final class ClassParser {
             int index = u2();
             m.localVars.add(new Object[]{Integer.valueOf(start), Integer.valueOf(llen),
                     name, desc, Integer.valueOf(index)});
+        }
+        p = end;
+    }
+
+    private void parseLocalVarTypes(ClassNode.MethodNode m, int len) {
+        int end = p + len;
+        int n = u2();
+        for (int i = 0; i < n; i++) {
+            int start = u2();
+            int llen = u2();
+            String name = utf8(u2());
+            String sig = utf8(u2());
+            int index = u2();
+            m.localVarTypes.add(new Object[]{Integer.valueOf(start), Integer.valueOf(llen),
+                    name, sig, Integer.valueOf(index)});
         }
         p = end;
     }
@@ -847,6 +874,7 @@ public final class ClassParser {
                             itf);
                     if (opcode == Opcodes.INVOKEINTERFACE) {
                         p++; // count byte
+                        p++; // trailing zero byte
                     }
                     break;
                 }
@@ -854,6 +882,7 @@ public final class ClassParser {
                 case Opcodes.INVOKEDYNAMIC: {
                     ConstantPool.DynamicInfo d = pool.dynamic(c2(code, p));
                     p += 2;
+                    p += 2; // trailing zero, zero
                     ConstantPool.NameAndTypeInfo nt = pool.nameAndType(d.nameAndTypeIndex);
                     n = new AbstractInsnNode.InvokeDynamicInsn(
                             utf8(nt.nameIndex), utf8(nt.descIndex), d.bootstrapIndex, new Object[0]);
@@ -1113,6 +1142,12 @@ public final class ClassParser {
             lt[0] = labelAt(((Integer) lt[0]).intValue(), offsetNode, m, labels);
         }
         for (Object[] lv : m.localVars) {
+            int s = ((Integer) lv[0]).intValue();
+            int e = s + ((Integer) lv[1]).intValue();
+            lv[0] = labelAt(s, offsetNode, m, labels);
+            lv[1] = labelAt(e, offsetNode, m, labels);
+        }
+        for (Object[] lv : m.localVarTypes) {
             int s = ((Integer) lv[0]).intValue();
             int e = s + ((Integer) lv[1]).intValue();
             lv[0] = labelAt(s, offsetNode, m, labels);

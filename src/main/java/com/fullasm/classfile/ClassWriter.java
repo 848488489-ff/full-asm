@@ -260,6 +260,10 @@ public final class ClassWriter {
                 for (ClassNode.Attr a : attrs) {
                     pool.utf8(a.name);
                 }
+                if (rc.length > 3 && rc[3] != null) {
+                    pool.utf8("Signature");
+                    pool.utf8((String) rc[3]);
+                }
             }
         }
         if (cn.visibleAnnotations != null) {
@@ -322,6 +326,17 @@ public final class ClassWriter {
             }
             if (!m.localVars.isEmpty()) {
                 pool.utf8("LocalVariableTable");
+                for (Object[] lv : m.localVars) {
+                    pool.utf8((String) lv[2]);
+                    pool.utf8((String) lv[3]);
+                }
+            }
+            if (!m.localVarTypes.isEmpty()) {
+                pool.utf8("LocalVariableTypeTable");
+                for (Object[] lv : m.localVarTypes) {
+                    pool.utf8((String) lv[2]);
+                    pool.utf8((String) lv[3]);
+                }
             }
             if (m.stackMapRaw != null) {
                 pool.utf8("StackMapTable");
@@ -607,12 +622,21 @@ public final class ClassWriter {
 
     private byte[] writeClass() {
         collect();
+        // Phase 1: fill the constant pool by generating every body (discarded).
+        java.io.ByteArrayOutputStream dummy = new java.io.ByteArrayOutputStream();
+        writeBody(new DataOut(dummy));
         java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
         DataOut d = new DataOut(buf);
         d.u4(0xCAFEBABE);
         d.u2(cn.minor);
         d.u2(cn.version);
         writePool(d);
+        writeBody(d);
+        return buf.toByteArray();
+    }
+
+    /** Emit access flags through class attributes into d. */
+    private void writeBody(DataOut d) {
         d.u2(cn.access);
         d.u2(pool.cls(cn.thisName));
         d.u2(cn.superName == null ? 0 : pool.cls(cn.superName));
@@ -716,7 +740,14 @@ public final class ClassWriter {
                 ad.u2(pool.utf8((String) rc[1]));
                 @SuppressWarnings("unchecked")
                 List<ClassNode.Attr> attrs = (List<ClassNode.Attr>) rc[2];
-                ad.u2(attrs.size());
+                String sig = rc.length > 3 ? (String) rc[3] : null;
+                int n = attrs.size() + (sig != null ? 1 : 0);
+                ad.u2(n);
+                if (sig != null) {
+                    ad.u2(pool.utf8("Signature"));
+                    ad.u4(2);
+                    ad.u2(pool.utf8(sig));
+                }
                 for (ClassNode.Attr a : attrs) {
                     ad.u2(pool.utf8(a.name));
                     ad.u4(a.data.length);
@@ -740,7 +771,6 @@ public final class ClassWriter {
             d.u4(a.data.length);
             d.bytes(a.data);
         }
-        return buf.toByteArray();
     }
 
     private void writePool(DataOut d) {
@@ -816,7 +846,11 @@ public final class ClassWriter {
         if (f.signature != null) {
             java.io.ByteArrayOutputStream ab = new java.io.ByteArrayOutputStream();
             DataOut ad = new DataOut(ab);
-            ad.u2(pool.utf8(f.signature));
+            int si = pool.utf8(f.signature);
+            if (System.getProperty("fjd.dbg") != null) {
+                System.err.println("DBG field sig idx=" + si + " str=" + f.signature);
+            }
+            ad.u2(si);
             attrs.add(new ClassNode.Attr("Signature", ab.toByteArray()));
         }
         if (f.visibleAnnotations != null) {
@@ -847,7 +881,12 @@ public final class ClassWriter {
         if (m.signature != null) {
             java.io.ByteArrayOutputStream ab = new java.io.ByteArrayOutputStream();
             DataOut ad = new DataOut(ab);
-            ad.u2(pool.utf8(m.signature));
+            int si = pool.utf8(m.signature);
+            if (System.getProperty("fjd.dbg") != null) {
+                System.err.println("DBG method sig idx=" + si + " str=" + m.signature
+                        + " name=" + m.name);
+            }
+            ad.u2(si);
             attrs.add(new ClassNode.Attr("Signature", ab.toByteArray()));
         }
         if (!m.exceptions.isEmpty()) {
@@ -907,6 +946,8 @@ public final class ClassWriter {
             offset += sizeOf(n, offset);
         }
         int codeLen = offset;
+        // end-of-code sentinel anchor (LVT/try-catch ranges ending at codeLen)
+        labelPos.put((AbstractInsnNode.Label) m.insns.tail(), Integer.valueOf(codeLen));
         java.io.ByteArrayOutputStream cb = new java.io.ByteArrayOutputStream(codeLen);
         DataOut cd = new DataOut(cb);
         for (AbstractInsnNode n : insns) {
@@ -949,6 +990,10 @@ public final class ClassWriter {
         if (lvt != null) {
             codeAttrs.add(new ClassNode.Attr("LocalVariableTable", lvt));
         }
+        byte[] lvtt = localVarTypeTable(m, labelPos);
+        if (lvtt != null) {
+            codeAttrs.add(new ClassNode.Attr("LocalVariableTypeTable", lvtt));
+        }
         byte[] smt = stackMapTable(m, labelPos);
         if (smt != null) {
             codeAttrs.add(new ClassNode.Attr("StackMapTable", smt));
@@ -968,8 +1013,23 @@ public final class ClassWriter {
         return p == null ? 0 : p.intValue();
     }
 
+    /** Byte size of an ldc / ldc_w / ldc2_w instruction, matching emitInsn. */
+    private int ldcSize(AbstractInsnNode.LdcInsn n) {
+        Object c = n.cst;
+        if (c instanceof Long || c instanceof Double) {
+            return 3;
+        }
+        return poolIdx(c) <= 255 ? 2 : 3;
+    }
+
     private int sizeOf(AbstractInsnNode n, int offset) {
-        switch (n.opcode) {
+        int op = n.opcode;
+        // 1-byte load/store variants (ILOAD_0..ALOAD_3, ISTORE_0..ASTORE_3).
+        if ((op >= Opcodes.ILOAD_0 && op <= Opcodes.ALOAD_3)
+                || (op >= Opcodes.ISTORE_0 && op <= Opcodes.ASTORE_3)) {
+            return 1;
+        }
+        switch (op) {
             case Opcodes.BIPUSH: case Opcodes.NEWARRAY:
             case Opcodes.ILOAD: case Opcodes.LLOAD: case Opcodes.FLOAD:
             case Opcodes.DLOAD: case Opcodes.ALOAD:
@@ -977,7 +1037,7 @@ public final class ClassWriter {
             case Opcodes.DSTORE: case Opcodes.ASTORE:
             case Opcodes.RET:
                 return 2;
-            case Opcodes.SIPUSH: case Opcodes.LDC_W: case Opcodes.LDC2_W:
+            case Opcodes.SIPUSH:
             case Opcodes.NEW: case Opcodes.ANEWARRAY:
             case Opcodes.CHECKCAST: case Opcodes.INSTANCEOF:
             case Opcodes.GETSTATIC: case Opcodes.PUTSTATIC:
@@ -989,8 +1049,8 @@ public final class ClassWriter {
                 return 5;
             case Opcodes.INVOKEDYNAMIC:
                 return 5;
-            case Opcodes.LDC:
-                return 2;
+            case Opcodes.LDC: case Opcodes.LDC_W: case Opcodes.LDC2_W:
+                return ldcSize((AbstractInsnNode.LdcInsn) n);
             case Opcodes.IINC:
                 return 3;
             case Opcodes.MULTIANEWARRAY:
@@ -1025,8 +1085,13 @@ public final class ClassWriter {
         if (n instanceof AbstractInsnNode.Insn) {
             d.u1(op);
         } else if (n instanceof AbstractInsnNode.IntInsn) {
+            AbstractInsnNode.IntInsn ii = (AbstractInsnNode.IntInsn) n;
             d.u1(op);
-            d.u1(((AbstractInsnNode.IntInsn) n).operand & 0xFF);
+            if (op == Opcodes.BIPUSH || op == Opcodes.NEWARRAY) {
+                d.u1(ii.operand & 0xFF);
+            } else { // SIPUSH
+                d.u2(ii.operand & 0xFFFF);
+            }
         } else if (n instanceof AbstractInsnNode.VarInsn) {
             if (op == Opcodes.ILOAD_0 || op == Opcodes.ILOAD_1 || op == Opcodes.ILOAD_2
                     || op == Opcodes.ILOAD_3 || op == Opcodes.LLOAD_0 || op == Opcodes.LLOAD_1
@@ -1214,6 +1279,25 @@ public final class ClassWriter {
         DataOut ad = new DataOut(ab);
         ad.u2(m.localVars.size());
         for (Object[] lv : m.localVars) {
+            int s = pos((AbstractInsnNode) lv[0], labelPos);
+            int e = pos((AbstractInsnNode) lv[1], labelPos);
+            ad.u2(s);
+            ad.u2(e - s);
+            ad.u2(pool.utf8((String) lv[2]));
+            ad.u2(pool.utf8((String) lv[3]));
+            ad.u2(((Integer) lv[4]).intValue());
+        }
+        return ab.toByteArray();
+    }
+
+    private byte[] localVarTypeTable(ClassNode.MethodNode m, Map<AbstractInsnNode, Integer> labelPos) {
+        if (m.localVarTypes.isEmpty()) {
+            return null;
+        }
+        java.io.ByteArrayOutputStream ab = new java.io.ByteArrayOutputStream();
+        DataOut ad = new DataOut(ab);
+        ad.u2(m.localVarTypes.size());
+        for (Object[] lv : m.localVarTypes) {
             int s = pos((AbstractInsnNode) lv[0], labelPos);
             int e = pos((AbstractInsnNode) lv[1], labelPos);
             ad.u2(s);
