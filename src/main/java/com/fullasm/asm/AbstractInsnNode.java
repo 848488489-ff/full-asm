@@ -96,11 +96,13 @@ public abstract class AbstractInsnNode {
     public static final class InvokeDynamicInsn extends AbstractInsnNode {
         public String name;
         public String desc;
+        public int bsmIndex;
         public Object[] bsmArgs;
-        public InvokeDynamicInsn(String name, String desc, Object[] bsmArgs) {
+        public InvokeDynamicInsn(String name, String desc, int bsmIndex, Object[] bsmArgs) {
             super(Opcodes.INVOKEDYNAMIC);
             this.name = name;
             this.desc = desc;
+            this.bsmIndex = bsmIndex;
             this.bsmArgs = bsmArgs;
         }
     }

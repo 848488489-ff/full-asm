@@ -27,9 +27,57 @@ public final class ClassNode {
     public List<MethodNode> methods = new ArrayList<MethodNode>();
     /** Non-Code attributes, kept verbatim (name, raw bytes). */
     public List<Attr> attrs = new ArrayList<Attr>();
+    /** SourceFile attribute (file name), or null. */
+    public String sourceFile;
+    /** Class-level Signature attribute, or null. */
+    public String signature;
     public ConstantPool pool;
-    /** Bootstrap methods (from the BootstrapMethods attribute), verbatim. */
-    public List<Attr> bootstrapMethods;
+    /** Parsed BootstrapMethods, or null if absent. */
+    public List<BootstrapMethod> bootstrapMethods;
+    /** InnerClasses entries: {String inner, String outer, String name, int access}. */
+    public List<Object[]> innerClasses;
+    /** NestHost attribute (enclosing nest class), or null. */
+    public String nestHost;
+    /** NestMembers attribute (member classes), or null if absent. */
+    public List<String> nestMembers;
+    /** EnclosingMethod: {String owner, String name (or null), String desc (or null)}. */
+    public Object[] enclosingMethod;
+    /** PermittedSubclasses (sealed), or null. */
+    public List<String> permittedSubclasses;
+    /** ModulePackages, or null. */
+    public List<String> modulePackages;
+    /** ModuleMainClass, or null. */
+    public String moduleMainClass;
+    /** Record components: {String name, String desc, List<Attr> attrs}. */
+    public List<Object[]> recordComponents;
+    /** Class-level visible annotations. */
+    public List<AnnotationNode> visibleAnnotations;
+    /** Class-level invisible annotations. */
+    public List<AnnotationNode> invisibleAnnotations;
+
+    /**
+     * A parsed annotation. {@code values} entries are {@code {String name,
+     * Object value}} where value is a primitive/string wrapper, an
+     * {@code Object[]{'e', typeDesc, constName}} for enums, an
+     * {@code Object[]{'c', desc}} for class literals, a nested
+     * {@link AnnotationNode}, or a {@code List<Object>} for arrays.
+     */
+    public static final class AnnotationNode {
+        public String desc;
+        public List<Object[]> values = new ArrayList<Object[]>();
+    }
+
+    /** One bootstrap method entry. {@code args} entries are
+     * {@code Object[]{Integer tag, Object value}} where tag is the constant
+     * pool tag and value is Integer/Float/Long/Double/String (for Class and
+     * String constants), HandleValue, or String (method type descriptor). */
+    public static final class BootstrapMethod {
+        public int handleKind;
+        public String owner;
+        public String name;
+        public String desc;
+        public List<Object[]> args = new ArrayList<Object[]>();
+    }
 
     /** A raw attribute (name, payload bytes, and the index of the name in the
      * constant pool as read; re-emission interns the name by value). */
@@ -69,10 +117,12 @@ public final class ClassNode {
         public String name;
         public String desc;
         public Object value; // constant or null
+        /** Signature attribute, or null. */
+        public String signature;
         public List<Attr> attrs = new ArrayList<Attr>();
-        /** Annotations / visible / invisible, kept verbatim. */
-        public List<Attr> visibleAnnotations;
-        public List<Attr> invisibleAnnotations;
+        /** Annotations / visible / invisible. */
+        public List<AnnotationNode> visibleAnnotations;
+        public List<AnnotationNode> invisibleAnnotations;
     }
 
     public static final class MethodNode {
@@ -80,6 +130,8 @@ public final class ClassNode {
         public String name;
         public String desc;
         public List<String> exceptions = new ArrayList<String>();
+        /** Signature attribute, or null. */
+        public String signature;
         /** Code bytes or null for abstract/native methods. */
         public InsnList insns;
         public int maxStack;
@@ -92,14 +144,28 @@ public final class ClassNode {
         public List<Object[]> lineTable = new ArrayList<Object[]>();
         /** Stack map table raw bytes, preserved if present and unmodified. */
         public byte[] stackMapRaw;
+        /**
+         * Parsed StackMapTable frames, or null if absent. Each entry is
+         * {@code {Label label, List<String> locals, List<String> stack}} where
+         * verification types are encoded as strings: "T"op, "I"nteger, "F"loat,
+         * "D"ouble, "J"ong, "N"ull, "U"ninitializedThis, "L"+internal name for
+         * Object, "U@"+offset for Uninitialized.
+         */
+        public List<Object[]> frames;
         /** Try-catch table: {AbstractInsnNode start, AbstractInsnNode end,
          *  AbstractInsnNode handler, String type or null}. */
         public List<Object[]> tryCatch = new ArrayList<Object[]>();
-        public List<Attr> visibleAnnotations;
-        public List<Attr> invisibleAnnotations;
-        public List<Attr> visibleParamAnnotations;
-        public List<Attr> invisibleParamAnnotations;
-        public Attr annotationDefault;
+        public List<AnnotationNode> visibleAnnotations;
+        public List<AnnotationNode> invisibleAnnotations;
+        /** Per-parameter annotations (visible): one list of annotations per parameter. */
+        public List<List<AnnotationNode>> visibleParamAnnotations;
+        /** Per-parameter annotations (invisible). */
+        public List<List<AnnotationNode>> invisibleParamAnnotations;
+        /** AnnotationDefault: a single element value. */
+        public Object annotationDefault;
+        /** Temporary parse state: offset -> label / instruction, cleared after resolveLabels. */
+        public transient java.util.Map<Integer, AbstractInsnNode.Label> _labels;
+        public transient java.util.Map<Integer, AbstractInsnNode> _offsetNode;
 
         public boolean hasCode() {
             return insns != null;

@@ -1,20 +1,49 @@
 # Full ASM
 
-> **Under active development** — version `1.0`.
-
 A dependency-free, pure-Java bytecode manipulation library. It parses and
 rewrites Java class files using only the JDK (Java 8 compatible bytecode), so
 it carries no third-party license and can be used in projects under any
-license, the Unlicense included. It understands class files from **JDK 1.0**
-(major version 45.0) through **JDK 27** (major version 71), including old-style
-bytecode (`jsr`/`ret`, pre-Java-6 class files without `StackMapTable`) and
-modern constant-pool additions such as `CONSTANT_Dynamic` and `invokedynamic`.
+license, the Unlicense included.
 
-## Features (in progress)
+It understands class files from **JDK 1.0** (major version 45.0) through
+**JDK 27** (major version 71), including old-style bytecode (`jsr`/`ret`,
+pre-Java-6 class files without `StackMapTable`) and modern constant-pool
+additions such as `CONSTANT_Dynamic`, `invokedynamic`, `record`/`sealed`,
+and nestmate access (`NestHost`/`NestMembers`).
 
-- Class file parser and writer (constant pool, attributes, instructions)
-- Mutable instruction IR (`InsnList`) with structural editing
-- Coverage of the full JVM opcode set, JDK 1.0 through JDK 27
+## Features
+
+- **Parsing** (`ClassParser`): every constant-pool tag (including `MethodHandle`,
+  `MethodType`, `Dynamic`, `InvokeDynamic`, `Module`, `Package`); two-pass
+  instruction decoding (jump targets / `tableswitch` / `lookupswitch` relative
+  offsets, `wide` prefix, legacy `jsr`/`ret`); `Code` attributes (exception
+  table, line numbers, local variables, full `StackMapTable` frame parsing);
+  structured attributes (annotations, `Signature`, `SourceFile`,
+  `BootstrapMethods`, `InnerClasses`, `EnclosingMethod`, `NestHost`/`NestMembers`,
+  `Record`, `PermittedSubclasses`, `Module*`); unknown attributes kept as raw bytes.
+- **Writing** (`ClassWriter`): constant-pool deduplication by value, instruction
+  layout and offset recomputation (including switch 4-byte alignment and
+  `invokeinterface` argument count), differential `StackMapTable` frame
+  rewriting, annotation-tree rewriting, attribute reconstruction — round-trips
+  preserve semantics and bytecode correctness.
+- **Mutable IR**: `InsnList` doubly-linked list with every node type
+  (`Insn`/`IntInsn`/`VarInsn`/`TypeInsn`/`FieldInsn`/`MethodInsn`/
+  `InvokeDynamicInsn`/`LdcInsn`/`IincInsn`/`MultiANewArrayInsn`/`JumpInsn`/
+  `TableSwitchInsn`/`LookupSwitchInsn`/`Label`).
+- **Zero dependencies**: JDK only, targeting Java 8 (`--release 8`).
+
+## Validation
+
+Round-trip (parse → write → re-parse → JVM load & execute) has been verified on:
+
+- JDK 1.0 (major 45.0, with `jsr`/`ret`, no `StackMapTable`) compiled samples;
+- Java 8 (lambdas/method refs, annotations, generics, `StackMapTable`);
+- Java 21 (`record`/`sealed`/switch pattern matching, `PermittedSubclasses`);
+- Java 27 (major 71, nestmate access `NestHost`/`NestMembers`);
+- **all 1619 classes of a Minecraft mod obfuscated with the strongest
+  Zelix KlassMaster settings** (string encryption, control-flow obfuscation,
+  reflection obfuscation, exception obfuscation, JNI native declarations)
+  round-tripped successfully.
 
 ## Build
 

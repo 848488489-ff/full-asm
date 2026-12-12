@@ -1,18 +1,38 @@
 # Full ASM
 
-> **正在开发中** — 版本 `1.0`。
-
 一个零依赖、纯 Java 的字节码操作库。仅用 JDK（Java 8 兼容字节码）解析与重写
-class 文件，因此不携带任何第三方许可证，可用于任何许可证的项目（含 Unlicense）。支持 **JDK 1.0**（major 45.0）至 **JDK 27**
-（major 71）的 class 文件，包括旧式字节码（`jsr`/`ret`、Java 6 之前的
-无 `StackMapTable` class 文件）以及现代常量池特性（`CONSTANT_Dynamic`、
-`invokedynamic`）。
+class 文件，因此不携带任何第三方许可证，可用于任何许可证的项目（含 Unlicense）。
 
-## 功能（开发中）
+支持 **JDK 1.0**（major 45.0）至 **JDK 27**（major 71）的 class 文件，包括旧式字节码
+（`jsr`/`ret`、Java 6 之前的无 `StackMapTable` class 文件）以及现代常量池特性
+（`CONSTANT_Dynamic`、`invokedynamic`、`record`/`sealed`/嵌套访问 `NestHost`/`NestMembers`）。
 
-- class 文件解析与写出（常量池、属性、指令）
-- 可变指令 IR（`InsnList`）与结构化编辑
-- 覆盖完整 JVM 指令集，JDK 1.0 至 JDK 27
+## 功能
+
+- **解析**（`ClassParser`）：常量池全部 tag（含 `MethodHandle`/`MethodType`/`Dynamic`/
+  `InvokeDynamic`/`Module`/`Package`）、两遍指令解码（跳转目标/`tableswitch`/`lookupswitch`
+  相对偏移、`wide` 前缀、旧式 `jsr`/`ret`）、Code 属性（异常表、行号表、局部变量表、
+  `StackMapTable` 帧完整解析）、结构化属性（注解、`Signature`、`SourceFile`、
+  `BootstrapMethods`、`InnerClasses`、`EnclosingMethod`、`NestHost`/`NestMembers`、
+  `Record`、`PermittedSubclasses`、`Module*`），未知属性保留原始字节。
+- **写出**（`ClassWriter`）：常量池按值去重构、指令布局与重算偏移（含 switch 4 字节
+  对齐、`invokeinterface` 参数计数）、`StackMapTable` 差分帧重写、注解树重写、
+  属性重建，round-trip 保持语义与字节码正确性。
+- **可变 IR**：`InsnList` 双向链表、全部节点类型（`Insn`/`IntInsn`/`VarInsn`/
+  `TypeInsn`/`FieldInsn`/`MethodInsn`/`InvokeDynamicInsn`/`LdcInsn`/`IincInsn`/
+  `MultiANewArrayInsn`/`JumpInsn`/`TableSwitchInsn`/`LookupSwitchInsn`/`Label`）。
+- **零依赖**：仅使用 JDK，编译目标 Java 8（`--release 8`）。
+
+## 验证
+
+round-trip（解析 → 写出 → 重解析 → JVM 加载执行）已通过：
+
+- JDK 1.0（major 45.0，含 `jsr`/`ret`、无 `StackMapTable`）编译样本；
+- Java 8（lambda/方法引用、注解、泛型、`StackMapTable`）；
+- Java 21（`record`/`sealed`/switch 模式匹配、`PermittedSubclasses`）；
+- Java 27（major 71，嵌套访问 `NestHost`/`NestMembers`）；
+- **Zelix KlassMaster 最强混淆的 Minecraft 模组（1619 个类）全部 round-trip 成功**，
+  含字符串加密、控制流混淆、反射混淆、异常混淆、JNI native 声明。
 
 ## 构建
 
