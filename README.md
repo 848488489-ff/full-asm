@@ -1,6 +1,6 @@
 # Full ASM
 
-> **Under active development** — version `0.1.0`.
+> **Under active development** — version `1.0`.
 
 A dependency-free, pure-Java bytecode manipulation library. It parses and
 rewrites Java class files using only the JDK (Java 8 compatible bytecode), so
@@ -21,7 +21,7 @@ modern constant-pool additions such as `CONSTANT_Dynamic` and `invokedynamic`.
 Requires JDK 8 or newer and Gradle.
 
 - `gradle build` (or `gradlew build`)
-- Output: `build/libs/full-asm-0.1.0.jar`
+- Output: `build/libs/full-asm-1.0.jar`
 
 ## License
 

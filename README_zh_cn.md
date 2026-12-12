@@ -1,6 +1,6 @@
 # Full ASM
 
-> **正在开发中** — 版本 `0.1.0`。
+> **正在开发中** — 版本 `1.0`。
 
 一个零依赖、纯 Java 的字节码操作库。仅用 JDK（Java 8 兼容字节码）解析与重写
 class 文件，因此不携带任何第三方许可证，可用于任何许可证的项目（含 Unlicense）。支持 **JDK 1.0**（major 45.0）至 **JDK 27**
@@ -19,7 +19,7 @@ class 文件，因此不携带任何第三方许可证，可用于任何许可�
 需要 JDK 8 或更高版本以及 Gradle。
 
 - `gradle build`（或 `gradlew build`）
-- 产物：`build/libs/full-asm-0.1.0.jar`
+- 产物：`build/libs/full-asm-1.0.jar`
 
 ## 许可证
 
