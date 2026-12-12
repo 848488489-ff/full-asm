@@ -1,0 +1,19 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'com.fullasm'
+// version comes from gradle.properties (version=0.1.0)
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    archiveBaseName = 'full-asm'
+    manifest {
+        attributes 'Implementation-Title': 'Full ASM',
+                   'Implementation-Version': project.version
+    }
+}
