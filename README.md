@@ -5,15 +5,16 @@
 A dependency-free, pure-Java bytecode manipulation library. It parses and
 rewrites Java class files using only the JDK (Java 8 compatible bytecode), so
 it carries no third-party license and can be used in projects under any
-license, the Unlicense included. It understands class files from Java 8
-through Java 27, including constant-pool additions such as `CONSTANT_Dynamic`
-and `invokedynamic`.
+license, the Unlicense included. It understands class files from **JDK 1.0**
+(major version 45.0) through **JDK 27** (major version 71), including old-style
+bytecode (`jsr`/`ret`, pre-Java-6 class files without `StackMapTable`) and
+modern constant-pool additions such as `CONSTANT_Dynamic` and `invokedynamic`.
 
 ## Features (in progress)
 
 - Class file parser and writer (constant pool, attributes, instructions)
 - Mutable instruction IR (`InsnList`) with structural editing
-- Coverage of the full JVM opcode set, Java 8 through Java 27
+- Coverage of the full JVM opcode set, JDK 1.0 through JDK 27
 
 ## Build
 
