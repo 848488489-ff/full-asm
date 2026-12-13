@@ -994,7 +994,7 @@ public final class ClassWriter {
         if (lvtt != null) {
             codeAttrs.add(new ClassNode.Attr("LocalVariableTypeTable", lvtt));
         }
-        byte[] smt = stackMapTable(m, labelPos);
+        byte[] smt = stackMapTable(cn, m, labelPos);
         if (smt != null) {
             codeAttrs.add(new ClassNode.Attr("StackMapTable", smt));
         }
@@ -1006,6 +1006,11 @@ public final class ClassWriter {
             ad.bytes(a.data);
         }
         return ab.toByteArray();
+    }
+
+    /** Does this iinc need the WIDE (5-byte) form? */
+    private static boolean iincWide(AbstractInsnNode.IincInsn i) {
+        return i.var > 255 || i.incr < -128 || i.incr > 127;
     }
 
     private static int pos(AbstractInsnNode label, Map<AbstractInsnNode, Integer> labelPos) {
@@ -1020,6 +1025,77 @@ public final class ClassWriter {
             return 3;
         }
         return poolIdx(c) <= 255 ? 2 : 3;
+    }
+
+    /**
+     * Public byte size of an instruction, for external consumers (offset maps
+     * used by a static interpreter). Unlike {@link #sizeOf} this does not need
+     * the write-back constant pool: ldc width is taken from the instruction's
+     * original opcode.
+     */
+    public static int insnSize(AbstractInsnNode n, int offset) {
+        int op = n.opcode;
+        if (op < 0) {
+            return 0;
+        }
+        // 1-byte opcodes: loads/stores 0-3, constants, stack ops, array ops,
+        // returns, arraylength, athrow, monitor, etc.
+        if ((op >= Opcodes.ILOAD_0 && op <= Opcodes.ALOAD_3)
+                || (op >= Opcodes.ISTORE_0 && op <= Opcodes.ASTORE_3)
+                || (op >= Opcodes.NOP && op <= Opcodes.DCONST_1)
+                || (op >= Opcodes.IALOAD && op <= Opcodes.SALOAD)
+                || (op >= Opcodes.IASTORE && op <= Opcodes.SASTORE)
+                || (op >= Opcodes.POP && op <= Opcodes.RETURN)
+                || op == Opcodes.ARRAYLENGTH || op == Opcodes.ATHROW
+                || op == Opcodes.MONITORENTER || op == Opcodes.MONITOREXIT) {
+            return 1;
+        }
+        switch (op) {
+            case Opcodes.BIPUSH: case Opcodes.NEWARRAY:
+            case Opcodes.ILOAD: case Opcodes.LLOAD: case Opcodes.FLOAD:
+            case Opcodes.DLOAD: case Opcodes.ALOAD:
+            case Opcodes.ISTORE: case Opcodes.LSTORE: case Opcodes.FSTORE:
+            case Opcodes.DSTORE: case Opcodes.ASTORE:
+            case Opcodes.RET:
+            case Opcodes.LDC:
+                return 2;
+            case Opcodes.SIPUSH:
+            case Opcodes.NEW: case Opcodes.ANEWARRAY:
+            case Opcodes.CHECKCAST: case Opcodes.INSTANCEOF:
+            case Opcodes.GETSTATIC: case Opcodes.PUTSTATIC:
+            case Opcodes.GETFIELD: case Opcodes.PUTFIELD:
+            case Opcodes.INVOKEVIRTUAL: case Opcodes.INVOKESPECIAL:
+            case Opcodes.INVOKESTATIC:
+            case Opcodes.LDC_W: case Opcodes.LDC2_W:
+                return 3;
+            case Opcodes.IINC:
+                return iincWide((AbstractInsnNode.IincInsn) n) ? 6 : 3;
+            case Opcodes.GOTO: case Opcodes.JSR:
+            case Opcodes.IFEQ: case Opcodes.IFNE: case Opcodes.IFLT:
+            case Opcodes.IFGE: case Opcodes.IFGT: case Opcodes.IFLE:
+            case Opcodes.IF_ICMPEQ: case Opcodes.IF_ICMPNE:
+            case Opcodes.IF_ICMPLT: case Opcodes.IF_ICMPGE:
+            case Opcodes.IF_ICMPGT: case Opcodes.IF_ICMPLE:
+            case Opcodes.IF_ACMPEQ: case Opcodes.IF_ACMPNE:
+            case Opcodes.IFNULL: case Opcodes.IFNONNULL:
+                return 3;
+            case Opcodes.INVOKEINTERFACE:
+            case Opcodes.INVOKEDYNAMIC:
+            case Opcodes.GOTO_W: case Opcodes.JSR_W:
+                return 5;
+            case Opcodes.MULTIANEWARRAY:
+                return 4;
+            case Opcodes.TABLESWITCH: {
+                int pad = (4 - ((offset + 1) & 3)) & 3;
+                return 1 + pad + 12 + 4 * ((AbstractInsnNode.TableSwitchInsn) n).labels.size();
+            }
+            case Opcodes.LOOKUPSWITCH: {
+                int pad = (4 - ((offset + 1) & 3)) & 3;
+                return 1 + pad + 8 + 8 * ((AbstractInsnNode.LookupSwitchInsn) n).labels.size();
+            }
+            default:
+                return 1;
+        }
     }
 
     private int sizeOf(AbstractInsnNode n, int offset) {
@@ -1051,8 +1127,10 @@ public final class ClassWriter {
                 return 5;
             case Opcodes.LDC: case Opcodes.LDC_W: case Opcodes.LDC2_W:
                 return ldcSize((AbstractInsnNode.LdcInsn) n);
-            case Opcodes.IINC:
-                return 3;
+            case Opcodes.IINC: {
+                AbstractInsnNode.IincInsn i = (AbstractInsnNode.IincInsn) n;
+                return iincWide(i) ? 6 : 3;
+            }
             case Opcodes.MULTIANEWARRAY:
                 return 4;
             case Opcodes.GOTO: case Opcodes.JSR:
@@ -1152,9 +1230,16 @@ public final class ClassWriter {
             }
         } else if (n instanceof AbstractInsnNode.IincInsn) {
             AbstractInsnNode.IincInsn i = (AbstractInsnNode.IincInsn) n;
-            d.u1(Opcodes.IINC);
-            d.u1(i.var & 0xFF);
-            d.u1(i.incr & 0xFF);
+            if (iincWide(i)) {
+                d.u1(Opcodes.WIDE);
+                d.u1(Opcodes.IINC);
+                d.u2(i.var & 0xFFFF);
+                d.u2(i.incr & 0xFFFF);
+            } else {
+                d.u1(Opcodes.IINC);
+                d.u1(i.var & 0xFF);
+                d.u1(i.incr & 0xFF);
+            }
         } else if (n instanceof AbstractInsnNode.MultiANewArrayInsn) {
             AbstractInsnNode.MultiANewArrayInsn m = (AbstractInsnNode.MultiANewArrayInsn) n;
             d.u1(Opcodes.MULTIANEWARRAY);
@@ -1310,7 +1395,8 @@ public final class ClassWriter {
     }
 
     /** Write a StackMapTable from structured frames, using the smallest frame form. */
-    private byte[] stackMapTable(ClassNode.MethodNode m, Map<AbstractInsnNode, Integer> labelPos) {
+    private byte[] stackMapTable(ClassNode cn, ClassNode.MethodNode m,
+                                 Map<AbstractInsnNode, Integer> labelPos) {
         if (m.frames == null) {
             return null;
         }
@@ -1318,7 +1404,9 @@ public final class ClassWriter {
         DataOut ad = new DataOut(ab);
         ad.u2(m.frames.size());
         int prevOffset = -1;
-        List<String> prevLocals = new ArrayList<String>();
+        // The JVM derives append/chop/same frames from the method's initial
+        // locals, so the first frame's "previous" locals are those.
+        List<String> prevLocals = ClassParser.methodLocals(cn, m);
         for (Object[] fr : m.frames) {
             int offset = pos((AbstractInsnNode) fr[0], labelPos);
             int delta = offset - prevOffset - 1;
@@ -1336,6 +1424,7 @@ public final class ClassWriter {
                         ad.u2(delta);
                     }
                 } else if (curLocals.size() < prevLocals.size()
+                        && !prevLocals.isEmpty()
                         && prevLocals.subList(0, curLocals.size()).equals(curLocals)) {
                     int k = prevLocals.size() - curLocals.size();
                     if (k <= 3) {
@@ -1345,6 +1434,7 @@ public final class ClassWriter {
                         fullFrame(ad, delta, curLocals, stack);
                     }
                 } else if (curLocals.size() > prevLocals.size()
+                        && !prevLocals.isEmpty()
                         && curLocals.subList(0, prevLocals.size()).equals(prevLocals)) {
                     int k = curLocals.size() - prevLocals.size();
                     if (k <= 3) {

@@ -1,15 +1,27 @@
 # Full ASM
 
-A dependency-free, pure-Java bytecode manipulation library. It parses and
-rewrites Java class files using only the JDK (Java 8 compatible bytecode), so
-it carries no third-party license and can be used in projects under any
-license, the Unlicense included.
+<p align="center">
+  <a href="README.md"><img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/lang/english.svg" alt="English"></a>
+  <a href="README_zh_cn.md"><img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/lang/chinese.svg" alt="Chinese"></a>
+</p>
 
-It understands class files from **JDK 1.0** (major version 45.0) through
-**JDK 27** (major version 71), including old-style bytecode (`jsr`/`ret`,
-pre-Java-6 class files without `StackMapTable`) and modern constant-pool
-additions such as `CONSTANT_Dynamic`, `invokedynamic`, `record`/`sealed`,
-and nestmate access (`NestHost`/`NestMembers`).
+<p align="center">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/licenses/unlicense.svg" alt="license Unlicense">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/meta/jdk-8.svg" alt="runs on JDK 8+">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/tech/java.svg" alt="pure Java">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/meta/cross-platform.svg" alt="cross-platform">
+</p>
+
+A dependency-free, pure-Java bytecode manipulation library. It parses and
+rewrites **Java class files from JDK 1.0 (major 45.0) through JDK 27 (major
+71)** using only the JDK. The library itself is compiled to Java 8 bytecode
+(`--release 8`) and runs on any JDK 8+, so it carries no third-party license
+and can be used in projects under any license, the Unlicense included.
+
+It understands old-style bytecode (`jsr`/`ret`, pre-Java-6 class files without
+`StackMapTable`) and modern constant-pool additions such as
+`CONSTANT_Dynamic`, `invokedynamic`, `record`/`sealed`, and nestmate access
+(`NestHost`/`NestMembers`).
 
 ## Features
 
@@ -25,7 +37,10 @@ and nestmate access (`NestHost`/`NestMembers`).
   layout and offset recomputation (including switch 4-byte alignment and
   `invokeinterface` argument count), differential `StackMapTable` frame
   rewriting, annotation-tree rewriting, attribute reconstruction — round-trips
-  preserve semantics and bytecode correctness.
+  preserve semantics and bytecode correctness. Two fidelity fixes worth noting:
+  `iinc` write-back is wide/narrow adaptive (a `WIDE iinc`'s 16-bit constant is
+  no longer truncated to 8 bits), and `StackMapTable` append/chop frames are
+  derived from the method's initial locals so they match what the JVM expects.
 - **Mutable IR**: `InsnList` doubly-linked list with every node type
   (`Insn`/`IntInsn`/`VarInsn`/`TypeInsn`/`FieldInsn`/`MethodInsn`/
   `InvokeDynamicInsn`/`LdcInsn`/`IincInsn`/`MultiANewArrayInsn`/`JumpInsn`/
@@ -54,7 +69,7 @@ Round-trip (parse → write → re-parse → JVM load & execute) has been verifi
 Requires JDK 8 or newer and Gradle.
 
 - `gradle build` (or `gradlew build`)
-- Output: `build/libs/full-asm-1.0.jar`
+- Output: `build/libs/full-asm-1.0.2.jar`
 
 ## License
 

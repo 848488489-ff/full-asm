@@ -583,7 +583,7 @@ public final class ClassParser {
             } else if ("LocalVariableTypeTable".equals(name)) {
                 parseLocalVarTypes(m, alen);
             } else if ("StackMapTable".equals(name)) {
-                parseStackMap(m, alen);
+                parseStackMap(cn, m, alen);
             } else {
                 m.codeAttrs.add(new ClassNode.Attr(name, readBytes(alen)));
             }
@@ -634,12 +634,14 @@ public final class ClassParser {
     }
 
     /** Parse a StackMapTable into structured frames (full local/stack snapshots). */
-    private void parseStackMap(ClassNode.MethodNode m, int len) {
+    private void parseStackMap(ClassNode cn, ClassNode.MethodNode m, int len) {
         int end = p + len;
         int num = u2();
         List<Object[]> frames = new ArrayList<Object[]>();
         int prevOffset = -1;
-        List<String> locals = new ArrayList<String>();
+        // The first frame's previous locals are the method's initial locals
+        // (the JVM derives append/chop/same frames from them).
+        List<String> locals = methodLocals(cn, m);
         for (int i = 0; i < num; i++) {
             int frameType = u1();
             int offsetDelta;
@@ -689,6 +691,51 @@ public final class ClassParser {
     }
 
     /** Read one verification_type_info, encoded as a compact string. */
+    /**
+     * The method's initial locals, in the same representation used by
+     * {@link #parseVerification()} (one entry per verification type; a
+     * long/double occupies one entry, the JVM widens it to two slots).
+     * <ul>
+     *   <li>static: only the parameters</li>
+     *   <li>instance: {@code L<this>;} then the parameters</li>
+     *   <li>constructor: {@code U} (uninitializedThis) then the parameters</li>
+     * </ul>
+     */
+    public static List<String> methodLocals(ClassNode cn, ClassNode.MethodNode m) {
+        List<String> l = new ArrayList<String>();
+        if (!m.isStatic()) {
+            l.add(m.name.equals("<init>") ? "U" : "L" + cn.thisName);
+        }
+        String desc = m.desc;
+        int i = desc.indexOf('(');
+        int end = desc.indexOf(')', i);
+        i++;
+        while (i < end) {
+            char c = desc.charAt(i);
+            if (c == 'L') {
+                int j = desc.indexOf(';', i);
+                l.add("L" + desc.substring(i + 1, j)); // frame form: 'L' + internal name
+                i = j + 1;
+            } else if (c == '[') {
+                int j = i;
+                while (desc.charAt(j) == '[') {
+                    j++;
+                }
+                if (desc.charAt(j) == 'L') {
+                    j = desc.indexOf(';', j) + 1;
+                } else {
+                    j++;
+                }
+                l.add("L" + desc.substring(i, j)); // frame form: 'L' + array descriptor
+                i = j;
+            } else {
+                l.add(String.valueOf(c));
+                i++;
+            }
+        }
+        return l;
+    }
+
     private String parseVerification() {
         int tag = u1();
         switch (tag) {

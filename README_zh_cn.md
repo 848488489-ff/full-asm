@@ -1,11 +1,25 @@
 # Full ASM
 
-一个零依赖、纯 Java 的字节码操作库。仅用 JDK（Java 8 兼容字节码）解析与重写
-class 文件，因此不携带任何第三方许可证，可用于任何许可证的项目（含 Unlicense）。
+<p align="center">
+  <a href="README.md"><img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/lang/english.svg" alt="English"></a>
+  <a href="README_zh_cn.md"><img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/lang/chinese.svg" alt="Chinese"></a>
+</p>
 
-支持 **JDK 1.0**（major 45.0）至 **JDK 27**（major 71）的 class 文件，包括旧式字节码
-（`jsr`/`ret`、Java 6 之前的无 `StackMapTable` class 文件）以及现代常量池特性
-（`CONSTANT_Dynamic`、`invokedynamic`、`record`/`sealed`/嵌套访问 `NestHost`/`NestMembers`）。
+<p align="center">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/licenses/unlicense.svg" alt="license Unlicense">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/meta/jdk-8.svg" alt="运行于 JDK 8+">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/tech/java.svg" alt="纯 Java">
+  <img src="https://raw.githubusercontent.com/848488489-ff/svg-assets/main/meta/cross-platform.svg" alt="跨平台">
+</p>
+
+一个零依赖、纯 Java 的字节码操作库。它仅用 JDK 解析与重写 **JDK 1.0（major 45.0）
+至 JDK 27（major 71）** 的 Java class 文件。库本身以 Java 8 字节码（`--release 8`）
+编译，可在任何 JDK 8+ 上运行，因此不携带任何第三方许可证，可用于任何许可证的项目
+（含 Unlicense）。
+
+支持旧式字节码（`jsr`/`ret`、Java 6 之前的无 `StackMapTable` class 文件）以及现代
+常量池特性（`CONSTANT_Dynamic`、`invokedynamic`、`record`/`sealed`/嵌套访问
+`NestHost`/`NestMembers`）。
 
 ## 功能
 
@@ -17,7 +31,9 @@ class 文件，因此不携带任何第三方许可证，可用于任何许可�
   `Record`、`PermittedSubclasses`、`Module*`），未知属性保留原始字节。
 - **写出**（`ClassWriter`）：常量池按值去重构、指令布局与重算偏移（含 switch 4 字节
   对齐、`invokeinterface` 参数计数）、`StackMapTable` 差分帧重写、注解树重写、
-  属性重建，round-trip 保持语义与字节码正确性。
+  属性重建，round-trip 保持语义与字节码正确性。两个值得注意的保真修复：
+  `iinc` 写回宽窄自适应（`WIDE iinc` 的 16 位常量不再被截断为 8 位），
+  且 `StackMapTable` 的 append/chop 帧以方法初始局部变量为基准，与 JVM 期望一致。
 - **可变 IR**：`InsnList` 双向链表、全部节点类型（`Insn`/`IntInsn`/`VarInsn`/
   `TypeInsn`/`FieldInsn`/`MethodInsn`/`InvokeDynamicInsn`/`LdcInsn`/`IincInsn`/
   `MultiANewArrayInsn`/`JumpInsn`/`TableSwitchInsn`/`LookupSwitchInsn`/`Label`）。
@@ -43,7 +59,7 @@ round-trip（解析 → 写出 → 重解析 → JVM 加载执行）已通过：
 需要 JDK 8 或更高版本以及 Gradle。
 
 - `gradle build`（或 `gradlew build`）
-- 产物：`build/libs/full-asm-1.0.jar`
+- 产物：`build/libs/full-asm-1.0.2.jar`
 
 ## 许可证
 
