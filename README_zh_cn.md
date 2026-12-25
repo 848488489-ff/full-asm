@@ -13,13 +13,14 @@
 </p>
 
 一个零依赖、纯 Java 的字节码操作库。它仅用 JDK 解析与重写 **JDK 1.0（major 45.0）
-至 JDK 27（major 71）** 的 Java class 文件。库本身以 Java 8 字节码（`--release 8`）
-编译，可在任何 JDK 8+ 上运行，因此不携带任何第三方许可证，可用于任何许可证的项目
-（含 Unlicense）。
+至 JDK 28 预览（major 72，minor 0xFFFF）** 的 Java class 文件。库本身以 Java 8
+字节码（`--release 8`）编译，可在任何 JDK 8+ 上运行，因此不携带任何第三方许可证，
+可用于任何许可证的项目（含 Unlicense）。
 
-支持旧式字节码（`jsr`/`ret`、Java 6 之前的无 `StackMapTable` class 文件）以及现代
+支持旧式字节码（`jsr`/`ret`、Java 6 之前的无 `StackMapTable` class 文件）、现代
 常量池特性（`CONSTANT_Dynamic`、`invokedynamic`、`record`/`sealed`/嵌套访问
-`NestHost`/`NestMembers`）。
+`NestHost`/`NestMembers`），以及 JDK 28 预览的类文件改动（Value Class 的
+`ACC_IDENTITY`、严格字段初始化的 `ACC_STRICT_INIT`）——所有版本位均按字节精确透传。
 
 ## 功能
 
@@ -43,11 +44,11 @@
 
 round-trip（解析 → 写出 → 重解析 → JVM 加载执行）已通过：
 
-- **每一个 class 文件版本** major 45–71（JDK 1.0 → JDK 27）：把真实类补丁成
-  27 个 major 版本逐一 round-trip，并在 JVM 上加载执行 —— 27/27 全部通过，
-  版本号精确保留；
+- **每一个 class 文件版本** major 45–72（JDK 1.0 → JDK 28）：把真实类补丁成
+  每个 major 版本逐一 round-trip，并在 JVM 上加载执行 —— 全部通过，版本号精确保留；
 - **7 个真实 JDK 编译的类**：JDK 8（major 52）、11（55）、17（61）、21（65）、
   25（69）、26（70）、27（71）—— 逐一 round-trip 且运行输出一致；
+- JDK 28 预览（major 72，minor 0xFFFF），含 `ACC_IDENTITY` / `ACC_STRICT_INIT`；
 - JDK 1.0（major 45.0，含 `jsr`/`ret`、无 `StackMapTable`）编译样本；
 - Java 8（lambda/方法引用、注解、泛型、`StackMapTable`）；
 - Java 21（`record`/`sealed`/switch 模式匹配、`PermittedSubclasses`）；
@@ -59,7 +60,7 @@ round-trip（解析 → 写出 → 重解析 → JVM 加载执行）已通过：
 需要 JDK 8 或更高版本以及 Gradle。
 
 - `gradle build`（或 `gradlew build`）
-- 产物：`build/libs/full-asm-1.0.2.jar`
+- 产物：`build/libs/full-asm-1.0.3.jar`
 
 ## 许可证
 

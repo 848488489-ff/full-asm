@@ -24,6 +24,10 @@ public final class Opcodes {
     public static final int ACC_INTERFACE = 0x0200;
     public static final int ACC_ABSTRACT = 0x0400;
     public static final int ACC_STRICT = 0x0800;
+    /** JDK 28 preview (JEP 401): value classes use the ACC_SUPER bit for identity. */
+    public static final int ACC_IDENTITY = 0x0020;
+    /** JDK 28 preview (JEP 539): strict field initialization (field flag). */
+    public static final int ACC_STRICT_INIT = 0x0800;
     public static final int ACC_SYNTHETIC = 0x1000;
     public static final int ACC_ANNOTATION = 0x2000;
     public static final int ACC_ENUM = 0x4000;

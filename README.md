@@ -13,15 +13,18 @@
 </p>
 
 A dependency-free, pure-Java bytecode manipulation library. It parses and
-rewrites **Java class files from JDK 1.0 (major 45.0) through JDK 27 (major
-71)** using only the JDK. The library itself is compiled to Java 8 bytecode
-(`--release 8`) and runs on any JDK 8+, so it carries no third-party license
-and can be used in projects under any license, the Unlicense included.
+rewrites **Java class files from JDK 1.0 (major 45.0) through JDK 28 preview
+(major 72, minor 0xFFFF)** using only the JDK. The library itself is compiled
+to Java 8 bytecode (`--release 8`) and runs on any JDK 8+, so it carries no
+third-party license and can be used in projects under any license, the
+Unlicense included.
 
 It understands old-style bytecode (`jsr`/`ret`, pre-Java-6 class files without
-`StackMapTable`) and modern constant-pool additions such as
+`StackMapTable`), modern constant-pool additions such as
 `CONSTANT_Dynamic`, `invokedynamic`, `record`/`sealed`, and nestmate access
-(`NestHost`/`NestMembers`).
+(`NestHost`/`NestMembers`), and JDK 28 preview class-file changes
+(`ACC_IDENTITY` for value classes, `ACC_STRICT_INIT` for strict field
+initialization) — all version bits pass through byte-exactly.
 
 ## Features
 
@@ -51,11 +54,12 @@ It understands old-style bytecode (`jsr`/`ret`, pre-Java-6 class files without
 
 Round-trip (parse → write → re-parse → JVM load & execute) has been verified on:
 
-- **every class-file version** major 45–71 (JDK 1.0 → JDK 27): a real class was
-  patched to each of the 27 major versions, round-tripped, and loaded & executed
-  on the JVM — all 27/27 pass, version preserved exactly;
+- **every class-file version** major 45–72 (JDK 1.0 → JDK 28): a real class was
+  patched to each major version, round-tripped, and loaded & executed
+  on the JVM — all pass, version preserved exactly;
 - **real classes from 7 JDKs**: JDK 8 (major 52), 11 (55), 17 (61), 21 (65),
   25 (69), 26 (70), 27 (71) — each round-trips and produces identical output;
+- JDK 28 preview (major 72, minor 0xFFFF) with `ACC_IDENTITY` / `ACC_STRICT_INIT`;
 - JDK 1.0 (major 45.0, with `jsr`/`ret`, no `StackMapTable`) compiled samples;
 - Java 8 (lambdas/method refs, annotations, generics, `StackMapTable`);
 - Java 21 (`record`/`sealed`/switch pattern matching, `PermittedSubclasses`);
@@ -69,7 +73,7 @@ Round-trip (parse → write → re-parse → JVM load & execute) has been verifi
 Requires JDK 8 or newer and Gradle.
 
 - `gradle build` (or `gradlew build`)
-- Output: `build/libs/full-asm-1.0.2.jar`
+- Output: `build/libs/full-asm-1.0.3.jar`
 
 ## License
 
